@@ -36,6 +36,19 @@
           <div class="panel-heading">
             <h2 id="entry-title">معطيات المحاكاة</h2>
           </div>
+          <section class="profiles" id="profiles" aria-label="الوضعيات المحفوظة" hidden>
+            <h3>الوضعيات المحفوظة</h3>
+            <div class="profile-list" id="profile-list"></div>
+            <div class="profile-tools" id="profile-tools" hidden>
+              <button id="profile-update" class="print pension-shortcut" type="button">حفظ التعديلات</button>
+              <button id="profile-rename" class="print" type="button">تعديل البيانات</button>
+              <button id="profile-delete" class="print danger" type="button">حذف</button>
+            </div>
+            <div class="profile-message">
+              <p class="status" id="profile-status" role="status" aria-live="polite"></p>
+              <button id="profile-undo" class="print" type="button" hidden>تراجع</button>
+            </div>
+          </section>
           <form id="form">
             <div class="agency">
               <label for="agency">الهيئة</label>
@@ -45,8 +58,32 @@
             <div class="buttons">
               <button id="submit" class="primary" disabled>احسب الأجرة</button>
               <button id="reset" class="secondary" type="button" disabled>إعادة التعيين</button>
+              <button id="profile-save" class="secondary" type="button" disabled>حفظ باسم</button>
             </div>
           </form>
+          <div>
+            <form class="profile-form" id="profile-form" autocomplete="off" hidden>
+              <label for="profile-name">اسم الوضعية</label>
+              <input id="profile-name" type="text" maxlength="40" aria-describedby="profile-hint profile-error">
+              <div class="pension-fields">
+                <div class="field">
+                  <label for="profile-birth">تاريخ الازدياد</label>
+                  <input id="profile-birth" type="date" aria-describedby="profile-dates-hint">
+                </div>
+                <div class="field">
+                  <label for="profile-start">تاريخ التوظيف</label>
+                  <input id="profile-start" type="date" aria-describedby="profile-dates-hint">
+                </div>
+              </div>
+              <p class="pension-hint" id="profile-dates-hint">التاريخان اختياريان، ويُستعملان في محاكاة التقاعد.</p>
+              <p class="pension-hint" id="profile-hint">يُحفظ في هذا المتصفح فقط، ويراه من يستعمل هذا الجهاز.</p>
+              <p class="status error" id="profile-error" role="alert"></p>
+              <div class="buttons">
+                <button class="primary">حفظ</button>
+                <button id="profile-cancel" class="secondary" type="button">إلغاء</button>
+              </div>
+            </form>
+          </div>
           <p class="status" id="status" role="status" aria-live="polite"></p>
         </section>
         <section class="panel output" aria-labelledby="output-title">
@@ -79,6 +116,7 @@
               <h2 id="pension-input-title">معطيات التقاعد</h2>
               <button id="pension-example" class="print" type="button">جرّب مثالًا</button>
             </div>
+            <p id="pension-person" class="pension-person" hidden></p>
             <form id="pension-form">
               <div class="pension-fields">
                 <div class="field">

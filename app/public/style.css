@@ -46,7 +46,7 @@ a { color: var(--purple); text-underline-offset: .25em; }
 .agency { padding: 9px 10px; background: #f1ebfb; border: 1px solid #e7dcf6; border-radius: 10px; }
 label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: 3px; }
 .agency label { color: #3d2c60; }
-select, input[type=number], input[type=date] {
+select, input[type=number], input[type=date], input[type=text] {
   width: 100%; min-width: 0; min-height: 40px; padding: .4rem .6rem;
   background: #fff; color: var(--ink); border: 1px solid #dcd6e6; border-radius: 8px;
 }
@@ -73,6 +73,22 @@ select:disabled { cursor: wait; }
 .pension-shortcut:hover { background: #432b77; }
 .pension-shortcut:disabled { opacity: .62; cursor: wait; }
 .buttons button:disabled { opacity: .62; cursor: wait; }
+.profiles { margin-bottom: 14px; }
+.profiles h3 { margin: 0 0 6px; color: var(--purple); font-size: .9rem; }
+.profile-list, .profile-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.profile {
+  max-width: 100%; min-height: 34px; padding: .2rem .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--deep); background: #fff; border: 1px solid #cdbfe4; border-radius: 99px; font-size: .92rem; font-weight: 600;
+}
+.profile[aria-pressed="true"] { color: #fff; background: var(--purple); border-color: var(--purple); }
+.profile:disabled { opacity: .62; cursor: wait; }
+.profile-tools { margin-top: 8px; }
+.profile-tools .profile-form { flex: 1 0 100%; }
+.danger { color: #9c2939; background: #fff; border-color: #e3c3c9; }
+.profile-message { display: flex; align-items: center; gap: 10px; }
+.profile-form .pension-fields { margin-top: 10px; }
+.pension-person { margin: 0 0 10px; padding: 7px 10px; color: var(--deep); background: #f1ebfb; border-radius: 8px; font-size: .88rem; }
+.profile-form { margin-top: 12px; padding: 12px; background: #f8f4fd; border: 1px solid #e7dcf6; border-radius: 12px; }
 .status { margin: 8px 0 0; color: #55416d; font-size: .86rem; }
 .status:empty { display: none; }
 .status.error { color: #9c2939; }
@@ -194,7 +210,8 @@ dl { margin: .25rem 0 0; }
   .layout, .pension-layout { grid-template-columns: 1fr; gap: 10px; }
   .panel { padding: 14px; border-radius: 14px; }
   select, input[type=number], input[type=date], .buttons button { min-height: 48px; }
-  .print { min-height: 40px; }
+  .print, .profile { min-height: 44px; }
+  input[type=text] { min-height: 48px; }
   .modes a { padding: 7px 12px; }
   .agency { padding: 0; background: none; border: 0; }
   .agency select { font-weight: 600; background-color: #f1ebfb; border-color: #d9caf0; }
@@ -212,7 +229,8 @@ dl { margin: .25rem 0 0; }
     background-color: transparent; font-weight: 600; text-align: end; text-align-last: end;
   }
   .buttons { margin-top: 16px; }
-  .buttons .primary { flex: 1; }
+  .buttons button { flex: 1; }
+  #submit { flex-basis: 100%; }
   .panel-heading h2 { scroll-margin-top: 12px; }
   .net-card { padding: 16px; }
   .net-number strong { font-size: 2.6rem; }

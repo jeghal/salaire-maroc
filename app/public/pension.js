@@ -17,6 +17,7 @@ let comparisonTimer;
 let salaryReference = null;
 let referenceEdited = false;
 let hasSalarySlip = false;
+let personShown = false;
 
 function node(tag,text,className) {
   const element = document.createElement(tag);
@@ -207,6 +208,27 @@ export function openPensionWithSalary() {
   $('#pension-title').focus({preventScroll:true});
 }
 
+function showPerson(name) {
+  personShown = Boolean(name);
+  $('#pension-person').hidden = !name;
+  $('#pension-person').textContent = name ? 'التاريخان محفوظان مع وضعية «' + name + '».' : '';
+}
+
+// Fills the dates of a saved situation. "fresh" also drops whatever was typed for someone else.
+export function setPensionPerson(person, fresh = false) {
+  const hasDates = Boolean(person?.birth || person?.serviceStart);
+  if (!fresh && !hasDates && !personShown) return;
+  if (fresh) {
+    pensionForm.reset();
+    chooseSalaryReference();
+  }
+  $('#pension-birth').value = person?.birth ?? '';
+  $('#pension-start').value = person?.serviceStart ?? '';
+  showPerson(hasDates ? person.name : '');
+  scheduleComparison();
+}
+
+for (const id of ['#pension-birth','#pension-start']) $(id).addEventListener('input',()=>showPerson(''));
 referenceInput.addEventListener('input',()=>{
   referenceEdited = true;
   updateReferenceHint();
@@ -223,6 +245,7 @@ pensionForm.addEventListener('submit',event=>{
 });
 $('#pension-example').addEventListener('click',()=>{
   pensionForm.reset();
+  showPerson('');
   for (const [name,value] of Object.entries({
     birth:'1970-01-01',serviceStart:'1998-01-01',reference:'10000',
   })) pensionForm.elements.namedItem(name).value = value;

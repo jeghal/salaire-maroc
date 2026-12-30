@@ -1,4 +1,5 @@
 import { openPensionWithSalary, setPensionSalary } from './pension.js';
+import { forgetCurrentProfile, refreshProfiles, startProfiles } from './profiles.js';
 
 const source = 'https://salaire.e-tice.com/api/simulate';
 const $ = selector => document.querySelector(selector);
@@ -17,6 +18,7 @@ const number = new Intl.NumberFormat('fr-MA', {minimumFractionDigits:2, maximumF
 const text = element => element?.textContent.trim() ?? '';
 let active = null;
 let displayed = false;
+let settled = false; // the form and the payslip on screen describe the same situation
 let directoryLoaded = false;
 
 function el(tag, value, className) {
@@ -193,6 +195,8 @@ async function calculate(input = {}, clear = false) {
   active?.abort();
   const controller = new AbortController();
   active = controller;
+  settled = false;
+  refreshProfiles();
   if (clear) {
     options.replaceChildren();
     showEmpty('جارٍ تحميل المحاكاة…');
@@ -211,6 +215,7 @@ async function calculate(input = {}, clear = false) {
     drawResult(data.payslip);
     pensionShortcut.hidden = !setPensionSalary(data.payslip);
     showStatus();
+    settled = true;
     return true;
   } catch (error) {
     if (active !== controller || error.name === 'AbortError') return;
@@ -223,8 +228,31 @@ async function calculate(input = {}, clear = false) {
       pensionShortcut.disabled = false;
       reset.disabled = false;
       result.setAttribute('aria-busy','false');
+      refreshProfiles();
     }
   }
+}
+
+function snapshot() {
+  if (!settled) return null;
+  const labels = {};
+  for (const control of options.querySelectorAll('select')) labels[control.name] = text(control.selectedOptions[0]);
+  return {agency:agency.value,input:readInput(),labels};
+}
+
+async function openSituation({agency:slug,input}) {
+  if (![...agency.options].some(option => option.value === slug)) {
+    showStatus('لم تعد هيئة هذه الوضعية متاحة.',true);
+    return false;
+  }
+  agency.value = slug;
+  return Boolean(await calculate(input,true));
+}
+
+function rejectSituation(message) {
+  settled = false;
+  setPensionSalary(null);
+  showEmpty(message);
 }
 
 async function boot() {
@@ -256,7 +284,10 @@ options.addEventListener('change',event => {
   calculate(readInput(event.target.name));
 });
 agency.addEventListener('change',()=>calculate({},true));
-reset.addEventListener('click',()=>calculate({},true));
+reset.addEventListener('click',()=>{
+  forgetCurrentProfile();
+  calculate({},true);
+});
 pensionShortcut.addEventListener('click',openPensionWithSalary);
 desktopLayout.addEventListener('change',event=>{
   const details = result.querySelector('.deduction-details');
@@ -284,4 +315,5 @@ window.addEventListener('afterprint',()=>{
   printDetails = [];
 });
 print.addEventListener('click',()=>window.print());
+startProfiles({snapshot,open:openSituation,reject:rejectSituation,ready:()=>directoryLoaded});
 boot();

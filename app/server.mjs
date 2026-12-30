@@ -8,6 +8,8 @@ const publicFiles = new Map([
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/pension.js', ['pension.js', 'text/javascript; charset=utf-8']],
   ['/pension-rules.js', ['pension-rules.js', 'text/javascript; charset=utf-8']],
+  ['/profiles.js', ['profiles.js', 'text/javascript; charset=utf-8']],
+  ['/profiles-store.js', ['profiles-store.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/catalog.json', ['catalog.json', 'application/json; charset=utf-8']],
   ['/icon.svg', ['icon.svg', 'image/svg+xml']],
