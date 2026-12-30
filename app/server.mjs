@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import { execFile } from 'node:child_process';
 
-const upstream = 'https://salaire.e-tice.com/api/simulate';
+const upstream = process.env.ETICE_URL ?? 'https://salaire.e-tice.com/api/simulate';
 const publicFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
@@ -12,29 +12,11 @@ const publicFiles = new Map([
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/icon.svg', ['icon.svg', 'image/svg+xml']],
 ]);
-const dataFile = name => readFile(new URL('data/' + name, import.meta.url), 'utf8').then(JSON.parse);
-const [catalog, teacher] = await Promise.all([dataFile('catalog.json'), dataFile('teacher.json')]);
-const bySlug = new Map(catalog.map(item => [item.slug, item]));
-const directory = catalog.map(({title, slug}) => ({title, slug}));
-const teacherOptions = catalog.find(item => item.slug === 'enseignants').options;
-const teacherGrades = teacherOptions.Grade;
-const teacherScenarios = new Map(teacher.map(row => {
-  const query = new URLSearchParams(row.query);
-  return [query.get('Grade') + ':' + query.get('Echelon'), row];
-}));
-const offlineControls = {
-  Cadre: '0', Fonction: '0', Academie: '0', Direction: '0',
-  Marie: '0', Enfant: '0', Mutualiste: '0',
-};
-const fieldLabels = {
-  Cadre: 'الإطار', Grade: 'الدرجة', Echelon: 'الرتبة والرقم الاستدلالي',
-  Fonction: 'المهمة', Academie: 'الجهة', Direction: 'الإقليم',
-  Marie: 'الحالة العائلية', Enfant: 'عدد الأطفال', Mutualiste: 'التعاضدية',
-};
+const directory = JSON.parse(await readFile(new URL('data/catalog.json', import.meta.url), 'utf8'));
+const slugs = new Set(directory.map(({slug}) => slug));
 const lanMode = process.argv.includes('--lan');
 const address = lanMode ? '0.0.0.0' : '127.0.0.1';
 const port = Number(process.env.PORT ?? 8096);
-const isOffline = process.env.ETICE_OFFLINE === '1';
 const defaults = new Map();
 
 function json(res, code, payload) {
@@ -62,7 +44,7 @@ async function body(req) {
 }
 
 function normalizeInput(data) {
-  if (!data || !bySlug.has(data.slug) || !data.input ||
+  if (!data || !slugs.has(data.slug) || !data.input ||
       typeof data.input !== 'object' || Array.isArray(data.input)) return null;
   const entries = Object.entries(data.input);
   if (entries.length > 24 || entries.some(([key, value]) =>
@@ -70,42 +52,6 @@ function normalizeInput(data) {
     !['number', 'string'].includes(typeof value) ||
     !/^\d{1,6}$/.test(String(value)))) return null;
   return { slug: data.slug, lang: 'ar', input: Object.fromEntries(entries.map(([k,v])=>[k,String(v)])) };
-}
-
-function localTeacher({slug,input}) {
-  if (slug !== 'enseignants' ||
-      Object.entries(offlineControls).some(([key, value]) => (input[key] ?? value) !== value) ||
-      Object.keys(input).some(key => !Object.hasOwn(offlineControls,key) && key !== 'Grade' && key !== 'Echelon')) return null;
-  const grade = input.Grade ?? '0';
-  const rank = input.Echelon ?? '0';
-  const record = teacherScenarios.get(grade + ':' + rank);
-  if (!record) return null;
-  const state = {...offlineControls, Grade: grade, Echelon: rank};
-  const ranks = [...teacherScenarios.entries()]
-    .filter(([key]) => key.startsWith(grade + ':'))
-    .map(([key, row]) => [key.split(':')[1], row.rank + ' (الرقم الاستدلالي: ' + row.index + ')']);
-  const options = {
-    Cadre: teacherOptions.Cadre.slice(0,1),
-    Grade: teacherGrades,
-    Echelon: ranks,
-    Fonction: teacherOptions.Fonction.slice(0,1),
-    Academie: teacherOptions.Academie.slice(0,1),
-    Direction: teacherOptions.Direction.slice(0,1),
-    Marie: [['0','غير متزوج']],
-    Enfant: teacherOptions.Enfant.slice(0,1),
-    Mutualiste: teacherOptions.Mutualiste.slice(0,1),
-  };
-  const group = (title, keys) => ({title, fields:keys.map(name => ({
-    name, label:fieldLabels[name], options:options[name], value:state[name],
-  }))});
-  return {
-    state, payslip: record.payslip, mode:'offline',
-    groups: [
-      group('الوضعية الإدارية',['Cadre','Grade','Echelon','Fonction']),
-      group('مقر العمل',['Academie','Direction']),
-      group('الأسرة والتغطية',['Marie','Enfant','Mutualiste']),
-    ],
-  };
 }
 
 async function simulate(req, res) {
@@ -119,34 +65,30 @@ async function simulate(req, res) {
   const cacheable = !Object.keys(request.input).length;
   const cached = defaults.get(request.slug);
   if (cacheable && cached?.until > Date.now()) return json(res, 200, cached.result);
-  if (!isOffline) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6500);
-    res.once('close', () => controller.abort());
-    try {
-      const response = await fetch(upstream, {
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify(request),
-        signal:controller.signal,
-      });
-      if (!response.ok) throw new Error('Upstream status ' + response.status);
-      const {slug, state, payslip, formHtml} = await response.json();
-      if (slug !== request.slug || !state || !Number.isFinite(payslip?.net) ||
-          !Array.isArray(payslip.gains) || !Array.isArray(payslip.deductions) ||
-          typeof formHtml !== 'string') throw new Error('Invalid upstream response');
-      const result = {state, payslip, formHtml, mode:'live'};
-      if (cacheable) defaults.set(slug, {until:Date.now() + 120000, result});
-      if (!res.destroyed) return json(res, 200, result);
-    } catch {
-      if (res.destroyed) return;
-    } finally {
-      clearTimeout(timer);
-    }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6500);
+  res.once('close', () => controller.abort());
+  try {
+    const response = await fetch(upstream, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(request),
+      signal:controller.signal,
+    });
+    if (!response.ok) throw new Error('Upstream status ' + response.status);
+    const {slug, state, payslip, formHtml} = await response.json();
+    if (slug !== request.slug || !state || !Number.isFinite(payslip?.net) ||
+        !Array.isArray(payslip.gains) || !Array.isArray(payslip.deductions) ||
+        typeof formHtml !== 'string') throw new Error('Invalid upstream response');
+    const result = {state, payslip, formHtml};
+    if (cacheable) defaults.set(slug, {until:Date.now() + 120000, result});
+    if (!res.destroyed) return json(res, 200, result);
+  } catch {
+    if (res.destroyed) return;
+  } finally {
+    clearTimeout(timer);
   }
-  const saved = localTeacher(request);
-  if (saved) return json(res, 200, saved);
-  return json(res, 503, {error:'تعذر الاتصال بمصدر المحاكاة. أعد المحاولة، أو اختر أستاذ التعليم الابتدائي بالوضعية الافتراضية.'});
+  return json(res, 503, {error:'تعذر الاتصال بمصدر المحاكاة. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.'});
 }
 
 const server = createServer(async (req,res) => {

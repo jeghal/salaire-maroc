@@ -5,7 +5,7 @@ import {
   comparePensions, legalAgeInMonths, monthlyIncomeTax, pensionableSalary, statutoryPayCap,
 } from '../public/pension-rules.js';
 
-const teachers = JSON.parse(readFileSync(new URL('../data/teacher.json',import.meta.url),'utf8'));
+const teachers = JSON.parse(readFileSync(new URL('./payslips.json',import.meta.url),'utf8'));
 const taxOf = payslip => payslip.deductions.find(({label}) => label === 'الضريبة على الدخل')?.amount ?? 0;
 const compare = options => comparePensions({
   birth:'1970-01-01',serviceStart:'1998-01-01',reference:'10000',ageCategory:'general',...options,
