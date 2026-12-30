@@ -1,5 +1,6 @@
 import { openPensionWithSalary, setPensionSalary } from './pension.js';
 
+const source = 'https://salaire.e-tice.com/api/simulate';
 const $ = selector => document.querySelector(selector);
 const form = $('#form');
 const agency = $('#agency');
@@ -150,6 +151,29 @@ function readInput(changed) {
   return input;
 }
 
+// The browser calls E-TICE directly, so the site needs no server of its own.
+async function requestPayslip(slug, input, signal) {
+  const unreachable = new Error('تعذر الاتصال بمصدر المحاكاة. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.');
+  try {
+    const response = await fetch(source, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({slug,lang:'ar',input}),
+      signal:AbortSignal.any([signal,AbortSignal.timeout(10000)]),
+      credentials:'omit',
+      referrerPolicy:'no-referrer',
+    });
+    if (!response.ok) throw unreachable;
+    const data = await response.json();
+    const {state,payslip,formHtml} = data;
+    if (data.slug !== slug || !state || !Number.isFinite(payslip?.net) || !Array.isArray(payslip.gains) ||
+        !Array.isArray(payslip.deductions) || typeof formHtml !== 'string') throw unreachable;
+    return {state,payslip,formHtml};
+  } catch (error) {
+    throw signal.aborted ? error : unreachable;
+  }
+}
+
 async function calculate(input = {}, clear = false) {
   active?.abort();
   const controller = new AbortController();
@@ -165,15 +189,8 @@ async function calculate(input = {}, clear = false) {
   result.setAttribute('aria-busy','true');
   showStatus('جارٍ حساب الأجرة…');
   try {
-    const response = await fetch('/api/simulate', {
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({slug:agency.value,input}),
-      signal:controller.signal,
-    });
-    const data = await response.json();
+    const data = await requestPayslip(agency.value,input,controller.signal);
     if (active !== controller) return;
-    if (!response.ok) throw new Error(data.error || 'تعذر حساب الأجرة.');
     const groups = parseGroups(data.formHtml,data.state);
     drawForm(groups);
     drawResult(data.payslip);
@@ -183,7 +200,7 @@ async function calculate(input = {}, clear = false) {
   } catch (error) {
     if (active !== controller || error.name === 'AbortError') return;
     if (!displayed) showEmpty('لم تُحمّل نتيجة المحاكاة.');
-    showStatus((error instanceof TypeError ? 'تعذر الاتصال بالتطبيق المحلي.' : error.message) +
+    showStatus(error.message +
       (displayed ? ' البيان الحالي يخص آخر محاكاة ناجحة.' : ''),true);
   } finally {
     if (active === controller) {
@@ -197,7 +214,7 @@ async function calculate(input = {}, clear = false) {
 
 async function boot() {
   try {
-    const response = await fetch('/api/directory');
+    const response = await fetch('./catalog.json');
     if (!response.ok) throw new Error('تعذر تحميل دليل الهيئات.');
     const directory = await response.json();
     agency.replaceChildren(...directory.map(({slug,title})=>new Option(title,slug)));
