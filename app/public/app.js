@@ -11,6 +11,7 @@ const reset = $('#reset');
 const print = $('#print');
 const pensionShortcut = $('#salary-to-pension');
 const status = $('#status');
+const netBar = $('#net-bar');
 const desktopLayout = matchMedia('(min-width: 801px)');
 const number = new Intl.NumberFormat('fr-MA', {minimumFractionDigits:2, maximumFractionDigits:2});
 const text = element => element?.textContent.trim() ?? '';
@@ -34,6 +35,7 @@ function showEmpty(message) {
   displayed = false;
   print.hidden = true;
   pensionShortcut.hidden = true;
+  netBar.hidden = true;
   result.replaceChildren(el('p',message,'empty'));
 }
 
@@ -86,7 +88,7 @@ function drawForm(groups) {
       label.htmlFor = control.id;
       if (field.options) {
         for (const [value,name] of field.options) {
-          const option = field.name === 'Echelon' ? name.replace(/\(الرقم الاستدلالي:\s*(\d+)\)/,'($1)') : name;
+          const option = field.name === 'Echelon' ? name.replace(/\(الرقم الاستدلالي:\s*(\d+)\)/,'($1)').replace(/^الرتبة\s+/,'') : name;
           control.add(new Option(option,value));
         }
         control.value = String(field.value);
@@ -126,6 +128,9 @@ function drawResult(payslip) {
   fill('net',number.format(payslip.net));
   fill('gross',number.format(payslip.gross));
   fill('deductions-total',number.format(payslip.totalDeductions));
+  const share = payslip.gross > 0 ? Math.min(100,Math.max(0,payslip.net / payslip.gross * 100)) : 0;
+  view.querySelector('.share').hidden = !share;
+  view.querySelector('.share-net').style.width = share + '%';
   entries(view.querySelector('.gains'),payslip.gains);
   entries(view.querySelector('.deductions'),payslip.deductions);
   if (payslip.reform?.length) {
@@ -137,6 +142,8 @@ function drawResult(payslip) {
   result.replaceChildren(view);
   displayed = true;
   print.hidden = false;
+  netBar.querySelector('strong').textContent = number.format(payslip.net);
+  netBar.hidden = false;
 }
 
 function readInput(changed) {
@@ -255,6 +262,18 @@ desktopLayout.addEventListener('change',event=>{
   const details = result.querySelector('.deduction-details');
   if (details) details.open = event.matches;
 });
+// On phones the net stays in view while choosing; it steps aside once the payslip itself is visible.
+netBar.addEventListener('click',event=>{
+  event.preventDefault();
+  $('#output-title').scrollIntoView({block:'start'});
+  $('#output-title').focus({preventScroll:true});
+});
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(entries=>{
+    const last = entries[entries.length - 1];
+    netBar.classList.toggle('away',last.isIntersecting || last.boundingClientRect.top < 0);
+  }).observe(result);
+}
 let printDetails = [];
 window.addEventListener('beforeprint',()=>{
   printDetails = [...result.querySelectorAll('details')].map(detail=>[detail,detail.open]);

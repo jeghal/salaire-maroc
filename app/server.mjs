@@ -11,6 +11,7 @@ const publicFiles = new Map([
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/catalog.json', ['catalog.json', 'application/json; charset=utf-8']],
   ['/icon.svg', ['icon.svg', 'image/svg+xml']],
+  ['/chevron.svg', ['chevron.svg', 'image/svg+xml']],
 ]);
 const lanMode = process.argv.includes('--lan');
 const address = lanMode ? '0.0.0.0' : '127.0.0.1';

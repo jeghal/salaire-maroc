@@ -50,6 +50,10 @@ select, input[type=number], input[type=date] {
   width: 100%; min-width: 0; min-height: 40px; padding: .4rem .6rem;
   background: #fff; color: var(--ink); border: 1px solid #dcd6e6; border-radius: 8px;
 }
+select {
+  appearance: none; -webkit-appearance: none; padding-inline-end: 1.9rem; text-overflow: ellipsis;
+  background: #fff url("./chevron.svg") no-repeat left .7rem center;
+}
 select:hover { border-color: #9985b8; }
 select:disabled { cursor: wait; }
 .field-group { border: 0; padding: 0; margin: 12px 0 0; min-inline-size: 0; }
@@ -83,6 +87,12 @@ select:disabled { cursor: wait; }
 .net-number { margin-top: 1px; }
 .net-number strong { direction: ltr; font-size: clamp(2.1rem, 3.6vw, 2.95rem); line-height: 1.2; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
 .net-number span, .year { color: #ece2fc; font-size: .9rem; }
+.share { height: 8px; margin-top: 9px; border-radius: 4px; background: #d9903d; overflow: hidden; }
+.share-net { display: block; height: 100%; background: var(--purple); border-inline-end: 2px solid #fff; }
+.figures strong::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 3px; }
+.figures .deductions-total::before { background: #d9903d; }
+.figures .gross::before { background: linear-gradient(90deg,#d9903d 50%,var(--purple) 50%); }
+.net-bar { display: none; }
 .figures { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 9px 0 12px; }
 .figures div { display: grid; gap: 1px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; background: #fbf9fd; }
 .figures span { font-size: .81rem; color: var(--muted); }
@@ -108,6 +118,7 @@ dl { margin: .25rem 0 0; }
 .pension-advanced[open] > .pension-fields { margin-top: 8px; }
 .pension-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .85rem; }
 .pension-table th, .pension-table td { text-align: start; padding: 5px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; }
+.pension-table td, .pension-table thead th + th { text-align: end; }
 .pension-table thead th { background: #f2edf9; color: var(--deep); }
 .pension-table tbody th { font-weight: 600; }
 .pension-table .money-row td { direction: ltr; text-align: left; font-variant-numeric: tabular-nums; }
@@ -135,6 +146,7 @@ dl { margin: .25rem 0 0; }
   .agency label { margin-bottom: 0; }
   label { margin-bottom: 1px; font-size: .84rem; }
   select, input[type=number], input[type=date] { min-height: 32px; padding: .19rem .4rem; font-size: .89rem; }
+  select { padding-inline-end: 1.6rem; background-position: left .55rem center; }
   .field-group { margin-top: 5px; }
   .field-group legend { padding-bottom: 3px; font-size: .92rem; }
   .fields { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px 7px; }
@@ -181,20 +193,58 @@ dl { margin: .25rem 0 0; }
   .intro { padding-block: 14px 11px; }
   .layout, .pension-layout { grid-template-columns: 1fr; gap: 10px; }
   .panel { padding: 14px; border-radius: 14px; }
-  select, input[type=number], input[type=date], .buttons button { min-height: 44px; }
+  select, input[type=number], input[type=date], .buttons button { min-height: 48px; }
+  .print { min-height: 40px; }
+  .modes a { padding: 7px 12px; }
+  .agency { padding: 0; background: none; border: 0; }
+  .agency select { font-weight: 600; background-color: #f1ebfb; border-color: #d9caf0; }
+
+  /* Each group reads as one list: label on one side, choice on the other. */
+  .field-group { margin-top: 16px; }
+  .field-group legend { color: var(--purple); font-size: .9rem; }
+  .fields { display: block; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .fields .field { display: flex; align-items: center; min-height: 50px; padding-inline-start: 12px; }
+  .fields .field + .field { border-top: 1px solid var(--line); }
+  .fields .field:focus-within { background: #f1ebfb; box-shadow: inset 0 0 0 2px #8e70cb; border-radius: 11px; }
+  .fields label { flex: 0 1 auto; max-width: 42%; margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+  .fields select, .fields input[type=number] {
+    flex: 1 1 0; width: auto; min-height: 50px; border: 0; border-radius: 0; outline: 0;
+    background-color: transparent; font-weight: 600; text-align: end; text-align-last: end;
+  }
+  .buttons { margin-top: 16px; }
+  .buttons .primary { flex: 1; }
+  .panel-heading h2 { scroll-margin-top: 12px; }
+  .net-card { padding: 16px; }
+  .net-number strong { font-size: 2.6rem; }
+  .amount-row { padding: 9px 0; }
+  .amount-row dt, .amount-row dd { font-size: .94rem; }
+  .more { padding: 0 12px; }
+  .more summary { padding-block: 12px; }
+
+  .net-bar {
+    position: sticky; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 1; margin-top: 10px;
+    display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 8px 14px;
+    color: #fff; background: var(--deep); border-radius: 14px; box-shadow: 0 6px 20px #30244959; text-decoration: none; font-size: .84rem;
+  }
+  .net-bar-value { margin-inline-start: auto; white-space: nowrap; }
+  .net-bar strong { display: inline-block; font-size: 1.25rem; }
+  .net-bar-more { padding: 4px 10px; color: #281d3e; background: var(--accent); border-radius: 8px; font-weight: 600; }
+  .net-bar.away { visibility: hidden; }
 }
 @media (max-width: 470px) {
   .frame { width: calc(100% - 24px); }
   .panel { padding: 12px; }
-  .fields { gap: 7px 8px; }
-  .fields .field:has(#field-Cadre, #field-Echelon, #field-Academie, #field-Direction) { grid-column: 1 / -1; }
   .pension-fields { gap: 6px; }
   .pension-table { font-size: .81rem; }
   .pension-table th, .pension-table td { padding-inline: 3px; }
 }
+@media (max-width: 340px) {
+  .brand span { display: none; }
+  .net-bar { gap: 6px; padding-inline: 10px; }
+}
 @media print {
   body { background: #fff; }
-  .topbar, .intro, .entry, .pension-entry, .print, .footer, .skip { display: none !important; }
+  .topbar, .intro, .entry, .net-bar, .share, .pension-entry, .print, .footer, .skip { display: none !important; }
   .frame { width: 100%; }
   .layout { display: block; }
   .output { border: 0; padding: 0; }
