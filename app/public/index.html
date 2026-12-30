@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#26203e">
+    <title>مِعيار — محاكي أجور الوظيفة العمومية</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/style.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <a class="skip" id="skip-main" href="#calculator">انتقل إلى المحاكاة</a>
+    <header class="topbar">
+      <div class="frame bar-inner">
+        <div class="brand">
+          <img src="/icon.svg" width="42" height="42" alt="">
+          <div><strong>مِعيار</strong><span>أجور الوظيفة العمومية</span></div>
+        </div>
+        <nav class="modes" aria-label="نوع المحاكاة">
+          <a id="salary-link" href="#salary-view" aria-current="page">الأجرة</a>
+          <a id="pension-link" href="#pension">التقاعد</a>
+        </nav>
+      </div>
+    </header>
+    <main class="frame">
+      <div id="salary-view">
+      <header class="intro">
+        <h1>احسب أجرتك الشهرية</h1>
+        <p>اختر هيئتك ووضعيتك الإدارية لمعرفة الصافي وتفصيل التعويضات والاقتطاعات.</p>
+      </header>
+      <div class="layout" id="calculator">
+        <section class="panel entry" aria-labelledby="entry-title">
+          <div class="panel-heading">
+            <h2 id="entry-title">معطيات المحاكاة</h2>
+          </div>
+          <form id="form">
+            <div class="agency">
+              <label for="agency">الهيئة</label>
+              <select id="agency" disabled><option>جارٍ تحميل الهيئات…</option></select>
+            </div>
+            <div id="options"></div>
+            <div class="buttons">
+              <button id="submit" class="primary" disabled>احسب الأجرة</button>
+              <button id="reset" class="secondary" type="button" disabled>إعادة التعيين</button>
+            </div>
+          </form>
+          <p class="status" id="status" role="status" aria-live="polite"></p>
+        </section>
+        <section class="panel output" aria-labelledby="output-title">
+          <div class="panel-heading result-heading salary-result-heading">
+            <h2 id="output-title" tabindex="-1">بيان الأجرة</h2>
+            <div class="payslip-actions">
+              <button class="print pension-shortcut" id="salary-to-pension" type="button" aria-controls="pension" hidden>احسب معاشي بهذه الأجرة</button>
+              <button class="print" id="print" type="button" hidden>طباعة</button>
+            </div>
+          </div>
+          <div id="result" aria-live="polite" aria-busy="true">
+            <p class="empty">جارٍ تحميل المحاكاة…</p>
+          </div>
+        </section>
+      </div>
+      </div>
+      <section id="pension" hidden aria-labelledby="pension-title">
+        <header class="intro">
+          <h1 id="pension-title" tabindex="-1">محاكاة التقاعد المدني</h1>
+          <p>مقارنة التقاعد النسبي عند إكمال 30 سنة من الخدمة المتواصلة بالإحالة عند حد السن.</p>
+        </header>
+        <div class="layout pension-layout">
+          <section class="panel pension-entry" aria-labelledby="pension-input-title">
+            <div class="panel-heading result-heading">
+              <h2 id="pension-input-title">معطيات التقاعد</h2>
+              <button id="pension-example" class="print" type="button">جرّب مثالًا</button>
+            </div>
+            <form id="pension-form">
+              <div class="pension-fields">
+                <div class="field">
+                  <label for="pension-birth">تاريخ الازدياد</label>
+                  <input id="pension-birth" name="birth" type="date" required>
+                </div>
+                <div class="field">
+                  <label for="pension-start">تاريخ بدء الخدمة الفعلية</label>
+                  <input id="pension-start" name="serviceStart" type="date" required>
+                </div>
+                <div class="field pension-wide">
+                  <label for="pension-reference">الأجر المرجعي الشهري للحالتين (درهم)</label>
+                  <input id="pension-reference" name="reference" type="number" min="0.01" max="1000000" step="0.01" inputmode="decimal" aria-describedby="pension-reference-hint">
+                  <p id="pension-reference-hint" class="pension-hint">يمكن استخدام أجر واحد للمقارنة. يُعبّأ تقديريًا إذا توفر اقتطاع CMR في محاكاة الأجرة.</p>
+                  <button id="pension-use-salary" class="print pension-use-salary" type="button" hidden>استخدم أجر محاكاة الأجرة</button>
+                </div>
+              </div>
+              <details class="more pension-advanced">
+                <summary>خيارات متقدمة</summary>
+                <div class="pension-fields">
+                  <div class="field pension-wide">
+                    <label for="pension-age-category">حالة حد السن</label>
+                    <select id="pension-age-category" name="ageCategory">
+                      <option value="general">الحالة العامة</option>
+                      <option value="special65">أستاذ باحث أو سفير، 65 سنة</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="pension-early-reference">أجر مرجعي خاص بالنسبي</label>
+                    <input id="pension-early-reference" name="earlyReference" type="number" min="0.01" max="1000000" step="0.01" inputmode="decimal" aria-describedby="pension-exact-reference-hint">
+                  </div>
+                  <div class="field">
+                    <label for="pension-limit-reference">أجر مرجعي خاص بحد السن</label>
+                    <input id="pension-limit-reference" name="limitReference" type="number" min="0.01" max="1000000" step="0.01" inputmode="decimal" aria-describedby="pension-exact-reference-hint">
+                  </div>
+                  <p id="pension-exact-reference-hint" class="pension-hint pension-wide">يمكن إدخال متوسط الأجرة الخاضعة للاقتطاع خلال آخر 96 شهرًا من الخدمة الفعلية لكل حالة. إذا كانت الخدمة أقصر، استخدم متوسط مدتها.</p>
+                  <div class="field pension-wide">
+                    <label for="pension-limit-date">تاريخ الإحالة عند حد السن حسب القرار الإداري (اختياري)</label>
+                    <input id="pension-limit-date" name="limitDate" type="date">
+                  </div>
+                  <div class="field">
+                    <label for="pension-early-cap">آخر أجرة نظامية قبل التقاعد النسبي</label>
+                    <input id="pension-early-cap" name="earlyCap" type="number" min="0.01" max="1000000" step="0.01" inputmode="decimal" aria-describedby="pension-cap-hint">
+                  </div>
+                  <div class="field">
+                    <label for="pension-limit-cap">آخر أجرة نظامية قبل التقاعد عند حد السن</label>
+                    <input id="pension-limit-cap" name="limitCap" type="number" min="0.01" max="1000000" step="0.01" inputmode="decimal" aria-describedby="pension-cap-hint">
+                  </div>
+                </div>
+                <p id="pension-cap-hint" class="pension-hint">لتطبيق السقف القانوني، أدخل مبلغ آخر أجرة نظامية بعد طرح ضريبة الدخل فقط.</p>
+              </details>
+            </form>
+            <p id="pension-status" class="status" role="status" aria-live="polite"></p>
+          </section>
+          <section class="panel pension-output" aria-labelledby="pension-output-title">
+            <div class="panel-heading">
+              <h2 id="pension-output-title">مقارنة المعاشين</h2>
+            </div>
+            <div id="pension-result" aria-live="polite">
+              <p class="empty">أدخل تاريخَي الازدياد وبدء الخدمة لتظهر المقارنة تلقائيًا.</p>
+            </div>
+          </section>
+        </div>
+        <div class="pension-sources">
+          <a href="https://www.sgg.gov.ma/BO/bo_fr/2016/BO_6496_Fr.pdf#page=28" target="_blank" rel="noopener noreferrer">قانون المعاشات المدنية</a>
+          <a href="https://bdj.mmsp.gov.ma/Front/fr/PrintDocument.aspx?id_doc=10079" target="_blank" rel="noopener noreferrer">قانون حد السن</a>
+          <a href="https://www.sgg.gov.ma/BO/bo_fr/2005/BO_5344_Fr.pdf#page=7" target="_blank" rel="noopener noreferrer">مرسوم التأمين الصحي</a>
+          <a href="https://www.finances.gov.ma/Publication/db/2025/LF2025-BO_7362_Ar.pdf#page=47" target="_blank" rel="noopener noreferrer">الإعفاء الضريبي</a>
+          <a href="https://simulation.mmsp.gov.ma/pension/pages/home.mmsp?localeCode=ar" target="_blank" rel="noopener noreferrer">المماثلة الحكومية</a>
+        </div>
+      </section>
+    </main>
+    <footer class="frame footer">
+      <span>المبالغ تقديرية بالدرهم المغربي.</span>
+      <a id="salary-source" href="https://salaire.e-tice.com/" target="_blank" rel="noopener noreferrer">مصدر حساب الأجرة E-TICE</a>
+    </footer>
+    <template id="slip">
+      <div class="result-body">
+        <p class="description"></p>
+        <div class="net-card">
+          <div class="net-label"><span>الصافي الشهري</span><span class="year"></span></div>
+          <div class="net-number"><strong class="net"></strong><span>درهم</span></div>
+        </div>
+        <div class="figures">
+          <div><span>الأجرة الإجمالية</span><strong class="gross money"></strong></div>
+          <div><span>مجموع الاقتطاعات</span><strong class="deductions-total money"></strong></div>
+        </div>
+        <div class="breakdown">
+          <section class="details">
+            <h3>المرتب والتعويضات</h3>
+            <dl class="gains"></dl>
+          </section>
+          <details class="more deduction-details">
+            <summary>تفصيل الاقتطاعات</summary>
+            <dl class="deductions"></dl>
+          </details>
+        </div>
+        <details class="more forecast" hidden>
+          <summary>تقدير الصافي في السنوات المقبلة</summary>
+          <dl class="projection"></dl>
+        </details>
+      </div>
+    </template>
+  </body>
+</html>

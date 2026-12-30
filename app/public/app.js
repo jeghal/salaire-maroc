@@ -1,0 +1,243 @@
+import { openPensionWithSalary, setPensionSalary } from './pension.js';
+
+const $ = selector => document.querySelector(selector);
+const form = $('#form');
+const agency = $('#agency');
+const options = $('#options');
+const result = $('#result');
+const submit = $('#submit');
+const reset = $('#reset');
+const print = $('#print');
+const pensionShortcut = $('#salary-to-pension');
+const status = $('#status');
+const desktopLayout = matchMedia('(min-width: 801px)');
+const number = new Intl.NumberFormat('fr-MA', {minimumFractionDigits:2, maximumFractionDigits:2});
+const text = element => element?.textContent.trim() ?? '';
+let active = null;
+let displayed = false;
+let directoryLoaded = false;
+
+function el(tag, value, className) {
+  const element = document.createElement(tag);
+  if (value) element.textContent = value;
+  if (className) element.className = className;
+  return element;
+}
+
+function showStatus(message = '', error = false) {
+  status.textContent = message;
+  status.classList.toggle('error',error);
+}
+
+function showEmpty(message) {
+  displayed = false;
+  print.hidden = true;
+  pensionShortcut.hidden = true;
+  result.replaceChildren(el('p',message,'empty'));
+}
+
+function parseGroups(html, state) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  return [...template.content.querySelectorAll('section.form-group')].map(section => {
+    const fields = [...section.querySelectorAll('[data-key]')].flatMap(field => {
+      const select = field.querySelector('select');
+      const inputs = [...field.querySelectorAll('input[name]')];
+      const control = select ?? inputs[0];
+      if (!control?.name) return [];
+      const name = control.name;
+      const rawLabel = text(field.querySelector('legend')) ||
+        text([...field.querySelectorAll('label')].find(label => label.htmlFor === control.id && control.id)) ||
+        name;
+      const label = name === 'Echelon' ? 'الرتبة والرقم الاستدلالي' : rawLabel;
+      const value = state[name] ?? control.value;
+      if (select) {
+        return [{name,label,value,options:[...select.options].map(option => [option.value,text(option)])}];
+      }
+      if (control.type === 'radio') {
+        return [{
+          name,label,value,
+          options:inputs.map(input => [input.value,text(input.closest('label')) || input.value]),
+        }];
+      }
+      if (control.type === 'checkbox') {
+        return [{name,label,value,options:[['0','لا'],[control.value,'نعم']]}];
+      }
+      return [{name,label,value,min:control.min,max:control.max}];
+    });
+    return {title:text(section.querySelector('h3')),fields};
+  }).filter(group => group.fields.length);
+}
+
+function drawForm(groups) {
+  const focused = options.contains(document.activeElement) ? document.activeElement.name : '';
+  const fragment = document.createDocumentFragment();
+  for (const group of groups) {
+    const section = el('fieldset',null,'field-group');
+    section.append(el('legend',group.title));
+    const grid = el('div',null,'fields');
+    for (const field of group.fields) {
+      const wrapper = el('div',null,'field');
+      const label = el('label',field.label);
+      const control = document.createElement(field.options ? 'select' : 'input');
+      control.name = field.name;
+      control.id = 'field-' + field.name;
+      label.htmlFor = control.id;
+      if (field.options) {
+        for (const [value,name] of field.options) {
+          const option = field.name === 'Echelon' ? name.replace(/\(الرقم الاستدلالي:\s*(\d+)\)/,'($1)') : name;
+          control.add(new Option(option,value));
+        }
+        control.value = String(field.value);
+        if (control.selectedIndex < 0 && control.options.length) control.selectedIndex = 0;
+      } else {
+        control.type = 'number';
+        control.min = field.min || '0';
+        if (field.max) control.max = field.max;
+        control.value = String(field.value);
+      }
+      wrapper.append(label,control);
+      grid.append(wrapper);
+    }
+    section.append(grid);
+    fragment.append(section);
+  }
+  options.replaceChildren(fragment);
+  if (focused) document.getElementById('field-' + focused)?.focus({preventScroll:true});
+}
+
+function entries(target, items, formatLabel = value => value) {
+  for (const {label,amount} of items) {
+    if (!Number.isFinite(amount)) continue;
+    const row = el('div',null,'amount-row');
+    row.append(el('dt',formatLabel(label)),el('dd',number.format(amount),'money'));
+    target.append(row);
+  }
+}
+
+function drawResult(payslip) {
+  const deductionState = result.querySelector('.deduction-details')?.open;
+  const forecastState = result.querySelector('.forecast')?.open;
+  const view = $('#slip').content.cloneNode(true);
+  const fill = (className,value) => { view.querySelector('.' + className).textContent = value; };
+  fill('description',(payslip.summary ?? []).join('، '));
+  fill('year',String(payslip.year ?? ''));
+  fill('net',number.format(payslip.net));
+  fill('gross',number.format(payslip.gross));
+  fill('deductions-total',number.format(payslip.totalDeductions));
+  entries(view.querySelector('.gains'),payslip.gains);
+  entries(view.querySelector('.deductions'),payslip.deductions);
+  if (payslip.reform?.length) {
+    view.querySelector('.forecast').hidden = false;
+    entries(view.querySelector('.projection'),payslip.reform.map(({year,net}) => ({label:String(year),amount:net})));
+  }
+  view.querySelector('.deduction-details').open = deductionState ?? desktopLayout.matches;
+  view.querySelector('.forecast').open = forecastState ?? false;
+  result.replaceChildren(view);
+  displayed = true;
+  print.hidden = false;
+}
+
+function readInput(changed) {
+  const input = Object.fromEntries(new FormData(form));
+  const resets = {
+    Cadre:['Grade','Echelon','Fonction'],
+    Grade:['Echelon'],
+    Academie:['Direction','Cercle','Commune'],
+    Direction:['Cercle','Commune'],
+  };
+  for (const key of resets[changed] ?? []) delete input[key];
+  return input;
+}
+
+async function calculate(input = {}, clear = false) {
+  active?.abort();
+  const controller = new AbortController();
+  active = controller;
+  if (clear) {
+    options.replaceChildren();
+    showEmpty('جارٍ تحميل المحاكاة…');
+    setPensionSalary(null);
+  }
+  submit.disabled = true;
+  pensionShortcut.disabled = true;
+  reset.disabled = !directoryLoaded;
+  result.setAttribute('aria-busy','true');
+  showStatus('جارٍ حساب الأجرة…');
+  try {
+    const response = await fetch('/api/simulate', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({slug:agency.value,input}),
+      signal:controller.signal,
+    });
+    const data = await response.json();
+    if (active !== controller) return;
+    if (!response.ok) throw new Error(data.error || 'تعذر حساب الأجرة.');
+    const groups = data.groups ?? parseGroups(data.formHtml,data.state);
+    drawForm(groups);
+    drawResult(data.payslip);
+    pensionShortcut.hidden = !setPensionSalary(data.payslip);
+    showStatus(data.mode === 'offline' ? 'وضع عدم الاتصال. البيانات المحفوظة تخص أستاذ التعليم الابتدائي في الوضعية الافتراضية.' : '');
+    return true;
+  } catch (error) {
+    if (active !== controller || error.name === 'AbortError') return;
+    if (!displayed) showEmpty('لم تُحمّل نتيجة المحاكاة.');
+    showStatus((error instanceof TypeError ? 'تعذر الاتصال بالتطبيق المحلي.' : error.message) +
+      (displayed ? ' البيان الحالي يخص آخر محاكاة ناجحة.' : ''),true);
+  } finally {
+    if (active === controller) {
+      submit.disabled = false;
+      pensionShortcut.disabled = false;
+      reset.disabled = false;
+      result.setAttribute('aria-busy','false');
+    }
+  }
+}
+
+async function boot() {
+  try {
+    const response = await fetch('/api/directory');
+    if (!response.ok) throw new Error('تعذر تحميل دليل الهيئات.');
+    const directory = await response.json();
+    agency.replaceChildren(...directory.map(({slug,title})=>new Option(title,slug)));
+    agency.value = 'enseignants';
+    agency.disabled = false;
+    directoryLoaded = true;
+    await calculate();
+  } catch {
+    showEmpty('تعذر تحميل دليل الهيئات. أعد تحميل الصفحة للمحاولة من جديد.');
+    result.setAttribute('aria-busy','false');
+  }
+}
+
+form.addEventListener('submit',async event => {
+  event.preventDefault();
+  const success = await calculate(readInput());
+  if (success && matchMedia('(max-width: 800px)').matches) {
+    $('#output-title').scrollIntoView({block:'start'});
+    $('#output-title').focus({preventScroll:true});
+  }
+});
+options.addEventListener('change',event => {
+  if (!event.target.name) return;
+  calculate(readInput(event.target.name));
+});
+agency.addEventListener('change',()=>calculate({},true));
+reset.addEventListener('click',()=>calculate({},true));
+pensionShortcut.addEventListener('click',openPensionWithSalary);
+desktopLayout.addEventListener('change',event=>{
+  const details = result.querySelector('.deduction-details');
+  if (details) details.open = event.matches;
+});
+let printDetails = [];
+window.addEventListener('beforeprint',()=>{
+  printDetails = [...result.querySelectorAll('details')].map(detail=>[detail,detail.open]);
+  printDetails.forEach(([detail])=>{ detail.open = true; });
+});
+window.addEventListener('afterprint',()=>{
+  printDetails.forEach(([detail,wasOpen])=>{ detail.open = wasOpen; });
+  printDetails = [];
+});
+print.addEventListener('click',()=>window.print());
+boot();
