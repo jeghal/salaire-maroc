@@ -1,4 +1,4 @@
-import { comparePensions, pensionableSalary } from './pension-rules.js';
+import { comparePensions, pensionableSalary, statutoryPayCap } from './pension-rules.js';
 
 const $ = selector => document.querySelector(selector);
 const pensionForm = $('#pension-form');
@@ -76,6 +76,7 @@ function showComparison(comparison, usesEstimatedSalary) {
   row('من 2017',early ? period(early.after,early.afterRate) : '—',period(normal.after,normal.afterRate));
   row('نسبة التصفية',early ? shortNumber.format(early.rate) + '٪' : '—',shortNumber.format(normal.rate) + '٪');
   row('الأجر المرجعي',currency(early?.reference),currency(normal.reference),'money-row');
+  row('السقف القانوني',currency(early?.cap),currency(normal.cap),'money-row');
   row('المعاش الإجمالي',currency(early?.gross),currency(normal.gross),'money-row pension-total');
   row('التأمين عن المرض',currency(early?.amo),currency(normal.amo),'money-row');
   row('ضريبة الدخل',early?.incomeTax === 0 ? 'معفى' : '—',normal.incomeTax === 0 ? 'معفى' : '—');
@@ -95,13 +96,23 @@ function showComparison(comparison, usesEstimatedSalary) {
   }
   if (earlyUnavailable) content.append(badge(earlyUnavailable,'pension-notice'));
   const cases = [early,normal].filter(Boolean);
+  const likelyCaps = [[early,'المعاش النسبي'],[normal,'معاش حد السن']].filter(([item])=>item?.likelyCap != null);
+  if (likelyCaps.length) {
+    content.append(badge('المبلغ المعروض قد يفوق السقف القانوني: لا يتجاوز المعاش آخر أجرة نظامية بعد طرح ضريبة الدخل. ' +
+      'إذا كانت آخر أجرة تساوي الأجر المرجعي، فالسقف التقريبي هو ' +
+      likelyCaps.map(([item,name])=>money.format(item.likelyCap) + ' درهم (' + name + ')').join('، ') +
+      '. أدخل آخر أجرة نظامية في الخيارات المتقدمة لتطبيقه.','pension-notice'));
+  }
   const notes = [];
   if (usesEstimatedSalary) notes.push('استُخدم أساس اقتطاع التقاعد في آخر محاكاة للأجرة كتقدير. الحساب الأدق يعتمد متوسط 96 شهرًا لكل حالة.');
-  if (cases.some(item=>!item.capProvided)) notes.push('يُطبَّق السقف القانوني في الحالة التي أدخلت فيها آخر أجرة نظامية فقط.');
-  if (cases.some(item=>item.capApplied)) notes.push('طُبّق سقف آخر أجرة نظامية حيث لزم.');
+  if (cases.some(item=>item.capSource === 'salary')) notes.push('حُسب السقف القانوني من محاكاة الأجرة: الأجرة الإجمالية دون التعويضات العائلية والحصص الإضافية، بعد طرح ضريبة الدخل.');
+  if (cases.some(item=>item.capApplied)) notes.push('خُفّض المعاش إلى السقف القانوني حيث لزم.');
   if (cases.some(item=>item.net === null)) notes.push('يُحسب الصافي ويطبّق سقف الأجرة في هذه الأداة للإحالات ابتداء من 2026، عند سريان الإعفاء الضريبي للمعاش الأساسي.');
-  if (cases.some(item=>item.futureFloorUnconfirmed)) {
-    notes.push('قد يتأثر هذا المعاش بتحديث الحد الأدنى لسنة 2027. يعتمد التقدير الحد الأدنى الموثق قبل التحديث.');
+  if (cases.some(item=>item.unifiedFloorApplied)) {
+    notes.push('طُبّق الحد الأدنى للمعاش: 1700 درهم ابتداء من فاتح يناير 2027 لمن له 5 سنوات من الخدمة على الأقل، حسب مشروع القانون 067.26 كما أوردته الصحافة.');
+  }
+  if (cases.some(item=>item.raisedIn2027)) {
+    notes.push('يُرتقب رفع هذا المعاش إلى 1700 درهم ابتداء من فاتح يناير 2027، حسب مشروع القانون 067.26 كما أوردته الصحافة.');
   }
   notes.push('مبالغ شهرية تقديرية لمعاش مدني واحد، دون التعويضات العائلية. تُجبر مدة التصفية إلى نصف سنة.');
   content.append(badge(notes.join(' '),'pension-hint'));
@@ -127,6 +138,7 @@ function runComparison() {
     showPrompt('أدخل الأجر المرجعي الشهري لتظهر المقارنة.');
     return;
   }
+  if (salaryReference && !referenceEdited) input.salaryCap = salaryReference.cap;
   try {
     const comparison = comparePensions(input);
     const usesEstimatedSalary = salaryReference && !referenceEdited &&
@@ -170,6 +182,7 @@ export function setPensionSalary(payslip) {
   hasSalarySlip = Boolean(payslip);
   salaryReference = amount === null ? null : {
     amount,
+    cap:statutoryPayCap(payslip),
     profile:payslip.summary?.slice(0,2).join('، ') || 'الوضعية المختارة',
   };
   if (!referenceEdited) applySalaryReference();
@@ -185,8 +198,9 @@ function chooseSalaryReference() {
 
 export function openPensionWithSalary() {
   if (!salaryReference) return;
-  pensionForm.elements.namedItem('earlyReference').value = '';
-  pensionForm.elements.namedItem('limitReference').value = '';
+  for (const name of ['earlyReference','limitReference','earlyCap','limitCap']) {
+    pensionForm.elements.namedItem(name).value = '';
+  }
   chooseSalaryReference();
   history.pushState(null,'','#pension');
   switchView();

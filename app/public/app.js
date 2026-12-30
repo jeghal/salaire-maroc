@@ -69,6 +69,12 @@ function parseGroups(html, state) {
   }).filter(group => group.fields.length);
 }
 
+function offlineMessage(year) {
+  const outdated = Number(year) < new Date().getFullYear();
+  return 'وضع عدم الاتصال. البيانات المحفوظة تخص أستاذ التعليم الابتدائي في الوضعية الافتراضية لسنة ' + year + '.' +
+    (outdated ? ' هذه أجور سنة سابقة وقد تغيّرت بعدها. اتصل بالإنترنت للحصول على مبالغ السنة الحالية.' : '');
+}
+
 function drawForm(groups) {
   const focused = options.contains(document.activeElement) ? document.activeElement.name : '';
   const fragment = document.createDocumentFragment();
@@ -178,7 +184,8 @@ async function calculate(input = {}, clear = false) {
     drawForm(groups);
     drawResult(data.payslip);
     pensionShortcut.hidden = !setPensionSalary(data.payslip);
-    showStatus(data.mode === 'offline' ? 'وضع عدم الاتصال. البيانات المحفوظة تخص أستاذ التعليم الابتدائي في الوضعية الافتراضية.' : '');
+    const offline = data.mode === 'offline';
+    showStatus(offline ? offlineMessage(data.payslip.year) : '',offline && Number(data.payslip.year) < new Date().getFullYear());
     return true;
   } catch (error) {
     if (active !== controller || error.name === 'AbortError') return;
