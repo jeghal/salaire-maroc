@@ -154,12 +154,17 @@ function readInput(changed) {
 // The browser calls E-TICE directly, so the site needs no server of its own.
 async function requestPayslip(slug, input, signal) {
   const unreachable = new Error('تعذر الاتصال بمصدر المحاكاة. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.');
+  // A plain timer instead of AbortSignal.any, which browsers older than 2023-2024 lack.
+  const request = new AbortController();
+  const cancel = () => request.abort();
+  const timer = setTimeout(cancel,10000);
+  signal.addEventListener('abort',cancel,{once:true});
   try {
     const response = await fetch(source, {
       method:'POST',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({slug,lang:'ar',input}),
-      signal:AbortSignal.any([signal,AbortSignal.timeout(10000)]),
+      signal:request.signal,
       credentials:'omit',
       referrerPolicy:'no-referrer',
     });
@@ -171,6 +176,9 @@ async function requestPayslip(slug, input, signal) {
     return {state,payslip,formHtml};
   } catch (error) {
     throw signal.aborted ? error : unreachable;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort',cancel);
   }
 }
 
