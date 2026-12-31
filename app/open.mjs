@@ -13,7 +13,7 @@ try {
 }
 
 if (process.argv.includes('--check')) {
-  console.log(running ? 'Miyar is already available at ' + url : 'Miyar is ready to start.');
+  console.log(running ? 'Ojrati is already available at ' + url : 'Ojrati is ready to start.');
 } else if (running && !lan) {
   execFile('rundll32.exe',['url.dll,FileProtocolHandler',url],{windowsHide:true},error=>{
     if (error) {
