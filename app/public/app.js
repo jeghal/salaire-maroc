@@ -120,22 +120,29 @@ function entries(target, items, formatLabel = value => value) {
   }
 }
 
+function difference(to, from) {
+  const change = Math.round((to - from) * 100) / 100;
+  const sign = change > 0 ? '+' : '\u2212';
+  return change ? el('dd',sign + number.format(Math.abs(change)),'change money') : el('dd','دون تغيير','change');
+}
+
 // Each year is compared with the one before it; the first with the current net.
-function drawForecast(target, years, currentNet) {
+function drawForecast(target, total, years, currentNet) {
   let previous = currentNet;
+  let lastYear;
   for (const {year,net} of years) {
     if (!Number.isFinite(net)) continue;
-    const change = Math.round((net - previous) * 100) / 100;
-    const sign = change > 0 ? '+' : change < 0 ? '\u2212' : '';
     const row = el('div',null,'amount-row');
     row.append(
       el('dt',String(year)),
-      el('dd',change ? sign + number.format(Math.abs(change)) : 'دون تغيير',change ? 'change money' : 'change'),
+      difference(net,previous),
       el('dd',number.format(net),'money'),
     );
     target.append(row);
     previous = net;
+    lastYear = year;
   }
+  if (lastYear) total.append(el('dt','مجموع الزيادة الشهرية حتى ' + lastYear),difference(previous,currentNet));
 }
 
 function drawResult(payslip) {
@@ -155,7 +162,7 @@ function drawResult(payslip) {
   entries(view.querySelector('.deductions'),payslip.deductions);
   if (payslip.reform?.length) {
     view.querySelector('.forecast').hidden = false;
-    drawForecast(view.querySelector('.projection'),payslip.reform,payslip.net);
+    drawForecast(view.querySelector('.projection'),view.querySelector('.forecast-total'),payslip.reform,payslip.net);
   }
   view.querySelector('.deduction-details').open = deductionState ?? desktopLayout.matches;
   view.querySelector('.forecast').open = forecastState ?? false;

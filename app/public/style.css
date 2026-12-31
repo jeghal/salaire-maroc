@@ -121,6 +121,12 @@ dl { margin: .25rem 0 0; }
 .amount-row dd { margin: 0; font-size: .9rem; font-weight: 600; }
 .projection .change { margin-right: auto; color: var(--purple); font-size: .84rem; }
 .projection .change + dd { min-width: 6.2em; }
+.forecast-total {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 6px 0 10px; padding: 9px 12px;
+  color: var(--deep); background: #f0eafb; border-radius: 9px; font-size: .92rem; font-weight: 700;
+}
+.forecast-total:empty { display: none; }
+.forecast-total dd { margin: 0; color: var(--purple); font-size: 1.05rem; }
 .forecast .pension-hint { margin-top: 0; }
 .more { margin-top: 8px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 9px; }
 .more summary { font-size: .9rem; font-weight: 600; cursor: pointer; }
@@ -191,6 +197,7 @@ dl { margin: .25rem 0 0; }
   .forecast { margin-top: 6px; padding: 4px 7px; }
   .projection { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 5px; }
   .projection .amount-row { flex-direction: column; align-items: center; gap: 1px; border: 0; }
+  .forecast-total { margin-bottom: 4px; padding: 5px 9px; font-size: .86rem; }
   .projection .change { order: 1; margin: 0; }
   .projection .change + dd { min-width: 0; }
   .pension-table th, .pension-table td { padding-block: 2px; line-height: 1.4; }
