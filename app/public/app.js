@@ -342,3 +342,5 @@ window.addEventListener('afterprint',()=>{
 print.addEventListener('click',()=>window.print());
 startProfiles({snapshot,open:openSituation,reject:rejectSituation,ready:()=>directoryLoaded});
 boot();
+// A failed registration only means no offline copy.
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});

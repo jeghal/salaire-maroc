@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "مِعيار — أجور الوظيفة العمومية",
+  "short_name": "مِعيار",
+  "description": "محاكاة تقديرية لأجور ومعاشات الوظيفة العمومية بالمغرب",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f6fa",
+  "theme_color": "#26203e",
+  "icons": [
+    {"src": "./icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "./icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "./icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

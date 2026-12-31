@@ -13,6 +13,12 @@ const publicFiles = new Map([
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/catalog.json', ['catalog.json', 'application/json; charset=utf-8']],
   ['/icon.svg', ['icon.svg', 'image/svg+xml']],
+  ['/sw.js', ['sw.js', 'text/javascript; charset=utf-8']],
+  ['/manifest.webmanifest', ['manifest.webmanifest', 'application/manifest+json; charset=utf-8']],
+  ['/icon-192.png', ['icon-192.png', 'image/png']],
+  ['/icon-512.png', ['icon-512.png', 'image/png']],
+  ['/icon-maskable.png', ['icon-maskable.png', 'image/png']],
+  ['/apple-touch-icon.png', ['apple-touch-icon.png', 'image/png']],
   ['/chevron.svg', ['chevron.svg', 'image/svg+xml']],
 ]);
 const lanMode = process.argv.includes('--lan');
